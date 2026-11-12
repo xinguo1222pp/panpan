@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>盼盼 · 便签时间表</title>
+<style>
+:root{--bg:#faf8f3;--fg:#2b2b2b;--mut:#8a857a;--line:#e6e1d6;--card:#fff;--acc:#e8590c}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1b19;--fg:#ece8df;--mut:#9a958a;--line:#38352f;--card:#26241f;--acc:#ff8a4c}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:14px/1.4 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;height:100dvh}
+header,.row,.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{padding:8px 12px;border-bottom:1px solid var(--line)}.sp{flex:1}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+button{cursor:pointer}button.on,.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{flex:1;display:flex;min-height:0}
+#pool{width:220px;padding:10px;border-right:1px solid var(--line);overflow:auto}#pool h3{margin:0 0 8px}#nt{width:100%;margin-bottom:8px}
+#cal{flex:1;overflow:auto;padding:0 8px 8px}.nav{padding:8px 0}
+#grid{display:grid;grid-template-columns:44px repeat(7,minmax(92px,1fr))}
+.hd{position:sticky;top:0;background:var(--bg);text-align:center;padding:4px;border-bottom:1px solid var(--line);z-index:3;font-size:12px}.hd.td{color:var(--acc);font-weight:700}
+.tc div{height:44px;font-size:11px;color:var(--mut);text-align:right;padding-right:4px;transform:translateY(-7px)}
+.col{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 44px)}
+.now{position:absolute;left:0;right:0;border-top:2px solid #f03e3e;z-index:2;pointer-events:none}
+.note{position:absolute;left:2px;right:2px;border-radius:4px;padding:3px 46px 3px 6px;color:#2b2b2b;box-shadow:0 1px 3px #0003;overflow:hidden;cursor:grab;touch-action:none;user-select:none;font-size:12px;z-index:1}
+.note.done{opacity:.55;text-decoration:line-through}.note .meta{font-size:10px;opacity:.7}.nt{font-weight:600}
+.note .pb{position:absolute;right:2px;top:2px;padding:0 4px;font-size:10px;border:0;background:#fff8;color:#2b2b2b}
+.pb.p2{right:24px}.rz{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
+.rel .note{position:relative;left:0;right:0;margin-bottom:6px;min-height:34px}.note.tpl{border-left:4px solid #0003}.pg{position:absolute;left:0;bottom:0;height:3px;background:#0006}.lane{border-left:1px solid var(--line);border-bottom:1px solid var(--line);min-height:30px;padding:2px;background:var(--bg)}.lane:empty::before{content:"当天待办";font-size:10px;color:var(--mut)}#pool h3{margin:12px 0 6px}
+.ghost{position:fixed!important;width:140px;opacity:.85;pointer-events:none;z-index:99;transform:rotate(-3deg)}
+#pomo{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--card)}#tm{font-size:22px;font-variant-numeric:tabular-nums}
+#goal-view{display:block;overflow:auto;padding:12px;max-width:860px;margin:auto;width:100%}
+.card{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px;margin:10px 0}.mut,small{color:var(--mut)}
+.wrow{display:grid;grid-template-columns:110px 1fr 70px 170px;gap:8px;align-items:center;padding:4px 0;border-top:1px dashed var(--line)}
+textarea{width:100%}dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
+dialog form{display:grid;gap:8px;min-width:260px}.sw{display:flex;gap:6px}.sw input{display:none}.sw i{display:block;width:24px;height:24px;border-radius:4px;border:2px solid transparent}.sw input:checked+i{border-color:var(--fg)}
+menu{display:flex;gap:6px;justify-content:flex-end;margin:0;padding:0}
+@media(max-width:700px){main{flex-direction:column}#pool{width:auto;max-height:32%;border-right:0;border-bottom:1px solid var(--line)}.wrow{grid-template-columns:1fr 70px}}
+</style></head><body>
+<header><b>🍅 盼盼</b><button class=on data-t=cal>时间表</button><button data-t=goal>月目标 · 抽奖</button><span class=sp></span><button id=exp>导出</button><button id=imp>导入</button><input type=file id=file accept=.json hidden></header>
+<main id=cal-view>
+ <aside id=pool><h3>便签池 <small>拖到右边排期</small></h3><input id=nt placeholder="写个任务 回车，末尾加数字=预计分钟"><div id=poolList class=rel></div><h3>常用便签 <small>拖一下贴一张</small></h3><div id=tplList class=rel></div><button id=ntpl>＋ 常用 / 每周重复便签</button></aside>
+ <section id=cal><div class=nav><button id=prev>◀</button><button id=today>本周</button><button id=next>▶</button><b id=wl></b><small>点空白处快速新建 · 拖便签移动 · 拖底边调时长</small></div><div id=grid></div></section>
+</main>
+<main id=goal-view hidden></main>
+<footer id=pomo><select id=pmode><option value=free>⏱ 计时</option><option value=pomo>🍅 番茄</option></select><span id=pm>计时</span><b id=tm>00:00</b><span id=pn class=mut></span><span class=sp></span><button id=pgo class=pri>开始</button><button id=pfin>✔ 完成</button><button id=pskip>停止</button><button id=pcfg title="番茄设置">⚙</button><span id=pc></span></footer>
+<dialog id=dlg></dialog>
+<script>
+const $=s=>document.querySelector(s),LS='panpan.v2',START=6,END=24,HP=44,COLORS=['#ffe066','#ffa8a8','#b2f2bb','#a5d8ff','#d0bfff','#ffd8a8'];
+const pad=n=>String(n).padStart(2,'0'),fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,
+ hm=m=>`${pad(Math.floor(m/60))}:${pad(m%60)}`,uid=()=>Math.random().toString(36).slice(2,8),
+ esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+ mon=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return x};
+const DEF=()=>({notes:[],goals:[],m:{},log:[],tpl:[],gen:{},pmode:'free',cfg:{work:25,short:5,long:15,every:4},P:null,pn:null,mk:null});
+function load(){try{return Object.assign(DEF(),JSON.parse(localStorage[LS]||'{}'))}catch{return DEF()}}
+const save=()=>{try{localStorage[LS]=JSON.stringify(S)}catch{}};
+let S=load(),wk=mon(new Date());
+
+/* ---------- 时间表 + 便签 ---------- */
+const clampT=(m,n)=>Math.min(Math.max(Math.round(m/5)*5,START*60),END*60-n.dur),pt=s=>s?+s.slice(0,2)*60+ +s.slice(3,5):null,am=n=>Math.round((n.sec||0)/60),WD='日一二三四五六',
+ swatches=c=>`<div class=sw>${COLORS.map(x=>`<label><input type=radio name=c value=${x} ${x==c?'checked':''}><i style="background:${x}"></i></label>`).join('')}</div>`,
+ stamp=(t,day=null,start=null)=>{const x={id:uid(),title:t.title,color:t.color,dur:t.est,day,start,done:false,sec:0,pomos:0,goal:t.goal||null,tpl:t.id};S.notes.push(x);return x};
+function gen(days){let ch=0;for(const t of S.tpl)if(t.rep.length)for(const d of days){const k=fmt(d),key=t.id+k;
+ if(k>=t.from&&t.rep.includes(d.getDay())&&!S.gen[key]){S.gen[key]=1;stamp(t,k,t.time);ch=1}}ch&&save()}
+function noteHTML(n,g){const gl=n.goal&&S.goals.find(x=>x.id===n.goal),a=am(n);
+ const st=g?`top:${(n.start-START*60)/60*HP}px;height:${Math.max(n.dur/60*HP-2,26)}px;`:'';
+ return `<div class="note${n.done?' done':''}" data-id=${n.id} style="${st}background:${n.color}"><button class="pb p2" data-done=${n.id} title="完成">✓</button><button class=pb data-play=${n.id} title="开始计时">▶</button><div class=nt>${esc(n.title)}</div><div class=meta>${g?hm(n.start)+'–'+hm(n.start+n.dur)+' ':''}预计${n.dur}分${a?' · 实际'+a+'分':''}${n.pomos?' 🍅'+n.pomos:''}${gl?' 🎯'+esc(gl.title):''}</div>${a?`<i class=pg style="width:${Math.min(100,a/n.dur*100)}%"></i>`:''}${g?'<span class=rz></span>':''}</div>`}
+const tplHTML=t=>`<div class="note tpl" data-tpl=${t.id} style="background:${t.color}"><div class=nt>🔁 ${esc(t.title)}</div><div class=meta>预计${t.est}分${t.rep.length?' · 每'+t.rep.map(i=>'周'+WD[i]).join('/'):' · 拖一下贴一张'}</div></div>`;
+function render(){
+ const days=[...Array(7)].map((_,i)=>{const d=new Date(wk);d.setDate(d.getDate()+i);return d}),td=fmt(new Date()),now=new Date();gen(days);
+ $('#wl').textContent=`${fmt(days[0])} – ${fmt(days[6])}`;
+ let h='<div class=hd></div>'+days.map(d=>`<div class="hd${fmt(d)==td?' td':''}">周${WD[d.getDay()]} ${d.getMonth()+1}/${d.getDate()}</div>`).join('')+'<div></div>'+
+  days.map(d=>{const k=fmt(d);return `<div class="lane rel" data-d=${k}>${S.notes.filter(n=>n.day===k&&n.start==null).map(n=>noteHTML(n,0)).join('')}</div>`}).join('');
+ h+='<div class=tc>'+[...Array(END-START)].map((_,i)=>`<div>${pad(START+i)}:00</div>`).join('')+'</div>';
+ for(const d of days){const k=fmt(d);h+=`<div class=col data-d=${k} style="height:${(END-START)*HP}px">`+
+  S.notes.filter(n=>n.day===k&&n.start!=null).map(n=>noteHTML(n,1)).join('')+
+  (k==td?`<div class=now style="top:${Math.max(0,(now.getHours()*60+now.getMinutes()-START*60)/60*HP)}px"></div>`:'')+'</div>'}
+ $('#grid').innerHTML=h;
+ $('#poolList').innerHTML=S.notes.filter(n=>!n.day).map(n=>noteHTML(n,0)).join('')||'<small>暂无未排期任务</small>';
+ $('#tplList').innerHTML=S.tpl.map(tplHTML).join('')||'<small>放常用任务，拖一下就复制贴上</small>';
+}
+function addNote(raw,day,start){const m=raw.match(/^(.*\S)\s+(\d{1,3})\s*(?:分|m|min)?$/),title=m?m[1]:raw,dur=m?Math.max(5,+m[2]):60;if(!title)return;
+ S.notes.push({id:uid(),title,color:COLORS[Math.random()*6|0],dur,day:day||null,start:start??null,done:false,sec:0,pomos:0,goal:null});save();render()}
+$('#nt').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){addNote(e.target.value.trim());e.target.value=''}};
+$('#ntpl').onclick=()=>editTpl({title:'',color:COLORS[Math.random()*6|0],est:30,rep:[],time:null,from:fmt(new Date())});
+$('#grid').onclick=e=>{const c=e.target.closest('.col,.lane');if(!c||e.target!==c)return;const t=prompt('新便签（末尾加数字=预计分钟，如「写论文 90」）：');if(!t)return;
+ addNote(t.trim(),c.dataset.d,c.classList.contains('col')?Math.min(Math.max(Math.floor((e.clientY-c.getBoundingClientRect().top)/HP*12)*5+START*60,START*60),(END-1)*60):null)};
+$('#prev').onclick=()=>{wk.setDate(wk.getDate()-7);render()};$('#next').onclick=()=>{wk.setDate(wk.getDate()+7);render()};$('#today').onclick=()=>{wk=mon(new Date());render()};
+document.addEventListener('pointerdown',e=>{
+ const pb=e.target.closest('[data-play]');if(pb){pstop();S.pn=pb.dataset.play;pstart(S.pmode==='pomo'?'work':'free');render();return}
+ const db=e.target.closest('[data-done]');if(db){fin(db.dataset.done);return}
+ const el=e.target.closest('.note');if(!el)return;
+ const tp=el.dataset.tpl?S.tpl.find(x=>x.id===el.dataset.tpl):null,n=tp||S.notes.find(x=>x.id===el.dataset.id);if(!n)return;
+ if(!tp&&e.target.closest('.rz')){e.preventDefault();const y0=e.clientY,d0=n.dur;
+  const mv=ev=>{n.dur=Math.max(5,Math.round((d0+(ev.clientY-y0)/HP*60)/5)*5);render()};
+  addEventListener('pointermove',mv);addEventListener('pointerup',()=>{removeEventListener('pointermove',mv);save();render()},{once:true});return}
+ const sx=e.clientX,sy=e.clientY;let ghost=null;
+ const mv=ev=>{if(!ghost){if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<6)return;ghost=el.cloneNode(true);ghost.classList.add('ghost');document.body.append(ghost)}
+  ghost.style.left=ev.clientX-20+'px';ghost.style.top=ev.clientY-10+'px'};
+ const up=ev=>{removeEventListener('pointermove',mv);if(!ghost){tp?editTpl(tp):edit(n);return}ghost.remove();
+  const t=document.elementFromPoint(ev.clientX,ev.clientY),col=t&&t.closest('.col'),ln=t&&t.closest('.lane'),pool=t&&t.closest('#pool');
+  let x=n;if(tp){if(!col&&!ln&&!pool)return;x=stamp(tp)}   // 拖便签本：复制一张贴上去，原本留着
+  if(col){x.day=col.dataset.d;x.start=clampT(START*60+(ev.clientY-col.getBoundingClientRect().top)/HP*60,x)}
+  else if(ln){x.day=ln.dataset.d;x.start=null}else if(pool&&!tp){x.day=null;x.start=null}
+  save();render()};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up,{once:true})});
+function edit(n){const d=$('#dlg'),k=(n.day||fmt(new Date())).slice(0,7),gs=S.goals.filter(g=>g.month===k);
+ d.innerHTML=`<form method=dialog><input name=t value="${esc(n.title)}">
+ <label>预计 <input name=d type=number min=5 step=5 value=${n.dur} style="width:80px"> 分钟　实际 <input name=a type=number min=0 value=${am(n)} style="width:80px"> 分钟</label>
+ <label>开始时间 <input type=time name=s step=300 value="${n.start!=null?hm(n.start):''}"> <small>留空＝只定哪天，不定几点</small></label>${swatches(n.color)}
+ <label>关联目标 <select name=g><option value="">（无）</option>${gs.map(g=>`<option value=${g.id} ${g.id==n.goal?'selected':''}>${esc(g.title)}</option>`).join('')}</select></label>
+ <label><input type=checkbox name=x ${n.done?'checked':''}> 已完成</label>
+ <menu><button value=del>删除</button><button value=tpl title="以后拖一下就能再贴一张">存为常用便签</button><button value=cancel>取消</button><button value=ok class=pri>保存</button></menu></form>`;
+ d.onclose=()=>{const f=new FormData(d.querySelector('form')),r=d.returnValue;d.returnValue='';
+  if(r==='del')S.notes=S.notes.filter(x=>x!==n);
+  else if(r==='tpl')S.tpl.push({id:uid(),title:n.title,color:n.color,est:n.dur,rep:[],time:null,from:fmt(new Date()),goal:n.goal});
+  else if(r==='ok'){n.title=f.get('t').trim()||n.title;n.dur=Math.max(5,+f.get('d')||60);n.sec=Math.max(0,Math.round((+f.get('a')||0)*60));n.color=f.get('c');n.goal=f.get('g')||null;n.done=!!f.get('x');
+   const s=pt(f.get('s'));if(s!=null){if(!n.day)n.day=fmt(new Date());n.start=clampT(s,n)}else if(n.day)n.start=null}
+  save();render();pui()};d.showModal()}
+function editTpl(t){const d=$('#dlg'),isNew=!S.tpl.includes(t);
+ d.innerHTML=`<form method=dialog><b>${isNew?'新建':'编辑'}常用便签</b><input name=t value="${esc(t.title)}" placeholder="如：背单词">
+ <label>预计 <input name=d type=number min=5 step=5 value=${t.est} style="width:80px"> 分钟</label><label>固定开始时间 <input type=time name=s step=300 value="${t.time!=null?hm(t.time):''}"> <small>可留空</small></label>
+ <div>每周自动出现：${[1,2,3,4,5,6,0].map(i=>`<label><input type=checkbox name=r value=${i} ${t.rep.includes(i)?'checked':''}>${WD[i]}</label>`).join(' ')}</div>${swatches(t.color)}
+ <small>不勾星期＝便签本，从左下拖一下就复制一张贴上；勾了＝对应日子自动贴好，不用每周重写。</small>
+ <menu>${isNew?'':'<button value=del>删除</button>'}<button value=cancel>取消</button><button value=ok class=pri>保存</button></menu></form>`;
+ d.onclose=()=>{const f=new FormData(d.querySelector('form')),r=d.returnValue;d.returnValue='';
+  if(r==='del')S.tpl=S.tpl.filter(x=>x!==t);
+  else if(r==='ok'&&f.get('t').trim()){Object.assign(t,{title:f.get('t').trim(),est:Math.max(5,+f.get('d')||30),color:f.get('c'),rep:f.getAll('r').map(Number),time:pt(f.get('s'))});isNew&&S.tpl.push(t)}
+  save();render()};d.showModal()}
+
+/* ---------- 计时：正计时（记录实际用时）/ 番茄钟 ---------- */
+const MODE={free:'计时',work:'专注',short:'短休',long:'长休'},run=p=>p&&(p.mode==='free'||p.mode==='work'),
+ elapsed=p=>p.mode==='free'?(p.acc+(p.since?Date.now()-p.since:0))/1000:S.cfg.work*60-(p.left??p.end-Date.now())/1000,
+ paused=p=>p.mode==='free'?!p.since:p.left!=null;
+function credit(sec){const n=S.notes.find(x=>x.id===S.pn);if(n&&sec>0)n.sec=(n.sec||0)+Math.round(sec)}
+function pstop(){if(run(S.P)&&S.P.mode!=='x')credit(elapsed(S.P))}   // 把已用时间记到便签的「实际」上
+function pstart(mode){const cycle=S.P?.cycle||0;
+ S.P=mode==='free'?{mode,since:Date.now(),acc:0,cycle}:{mode,end:Date.now()+S.cfg[mode]*60000,left:null,cycle};
+ if(mode!=='free')try{Notification.permission==='default'&&Notification.requestPermission()}catch{}save();pui()}
+function fin(id,force){const n=S.notes.find(x=>x.id===id);if(!n)return;
+ if(S.pn===id&&run(S.P)){pstop();S.P={cycle:S.P.cycle||0,idle:1};force=true}
+ n.done=force?true:!n.done;save();render();pui()}
+function beep(){try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);g.gain.value=.2;o.frequency.value=880;o.start();o.stop(a.currentTime+.6)}catch{}}
+function pdone(){const p=S.P;beep();let msg='休息结束，再来一个？';
+ if(p.mode==='work'){credit(S.cfg.work*60);const n=S.notes.find(x=>x.id===S.pn);if(n)n.pomos=(n.pomos||0)+1;S.log.push({at:Date.now(),note:S.pn});
+  const c=p.cycle+1,m=c%S.cfg.every?'short':'long';S.P={mode:m,end:Date.now()+S.cfg[m]*60000,left:null,cycle:c};msg='🍅 专注完成，休息一下';render()}
+ else S.P={cycle:p.cycle,idle:1};
+ try{Notification.permission==='granted'&&new Notification(msg)}catch{}save();pui()}
+function pui(){const p=S.P&&!S.P.idle?S.P:null,n=S.notes.find(x=>x.id===S.pn);let s;
+ if(p&&p.mode==='free')s=Math.floor(elapsed(p));
+ else{let t=S.pmode==='pomo'?S.cfg.work*6e4:0;if(p){t=p.left??p.end-Date.now();if(p.left==null&&t<=0)return pdone()}s=Math.ceil(Math.max(t,0)/1000)}
+ const txt=`${pad(s/60|0)}:${pad(s%60)}`;$('#tm').textContent=txt;$('#pm').textContent=p?MODE[p.mode]:S.pmode==='pomo'?'专注':'计时';
+ document.title=p?`${txt} ${MODE[p.mode]}`:'盼盼 · 便签时间表';
+ $('#pn').textContent=n?`📝 ${n.title} · 预计${n.dur}分 · 已用${Math.round(((n.sec||0)+(run(p)?elapsed(p):0))/60)}分`:'未选任务（点便签上的 ▶）';
+ $('#pgo').textContent=!p?'开始':paused(p)?'继续':'暂停';$('#pskip').textContent=p&&p.mode==='free'?'停止':'跳过';
+ const td=fmt(new Date());$('#pc').textContent='今日 🍅'+S.log.filter(l=>fmt(new Date(l.at))===td).length}
+$('#pgo').onclick=()=>{const p=S.P;if(!p||p.idle)return pstart(S.pmode==='pomo'?'work':'free');
+ if(p.mode==='free'){if(p.since){p.acc+=Date.now()-p.since;p.since=null}else p.since=Date.now()}
+ else if(p.left==null)p.left=Math.max(0,p.end-Date.now());else{p.end=Date.now()+p.left;p.left=null}save();pui()};
+$('#pskip').onclick=()=>{const p=S.P;if(!p||p.idle)return;pstop();const c=p.cycle||0;
+ S.P=p.mode==='work'?{mode:'short',end:Date.now()+S.cfg.short*6e4,left:null,cycle:c}:{cycle:c,idle:1};save();render();pui()};
+$('#pfin').onclick=()=>{if(S.pn)fin(S.pn,true)};
+$('#pmode').onchange=e=>{S.pmode=e.target.value;save();pui()};
+$('#pcfg').onclick=()=>{const c=S.cfg,v=prompt('番茄设置：专注,短休,长休(分钟),几个番茄后长休',[c.work,c.short,c.long,c.every]);
+ if(v){const a=v.split(/[,，\s]+/).map(Number);if(a.length==4&&a.every(x=>x>0)){[c.work,c.short,c.long,c.every]=a;save();pui()}}};
+setInterval(pui,500);
+
+/* ---------- 月目标 · 抽奖（沿用盼盼规则） ---------- */
+const mkey=()=>S.mk||fmt(new Date()).slice(0,7),M=k=>S.m[k]||(S.m[k]={budget:500,pool:[],draws:[],settled:null}),
+ dim=k=>new Date(+k.slice(0,4),+k.slice(5),0).getDate(),tix=c=>Math.max(0,Math.floor((c-100)/50+1e-9));
+const wset=(s,mx)=>s==='*'?[...Array(mx)].map((_,i)=>i+1):[...new Set(s.split(/[,，]/).flatMap(x=>{const[a,b=a]=x.split('-').map(Number);return a>=1&&a<=b&&b<=mx?Array.from({length:b-a+1},(_,i)=>a+i):[]}))];
+function comp(k){let a=0,b=0,u=0,n=0;for(const g of S.goals.filter(g=>g.month===k)){const ws=Object.values(g.weeks);u+=ws.filter(w=>w.score==null).length;
+ a+=g.weight*ws.reduce((s,w)=>s+(w.score||0),0)/ws.length;b+=g.weight;n++}return{c:b?a/b:0,u,n}}
+function renderGoals(){const k=mkey(),m=M(k),{c,u}=comp(k),sd=m.settled,left=sd?sd.tickets-m.draws.length:tix(c),bal=m.budget-m.draws.reduce((s,x)=>s+x.cost,0);
+ let h=`<div class=row><input type=month id=mk value=${k}><label>虚拟预算 <input type=number id=bud value=${m.budget} style="width:90px"></label><b>完成度 ${c.toFixed(0)}%</b><span>${sd?'已结算 ':'预计'}抽奖券 ${left}</span><span>余额 ${bal}</span><span class=sp></span>${sd?'':'<button id=settle class=pri>结算本月</button>'}</div>`;
+ for(const g of S.goals.filter(g=>g.month===k)){h+=`<section class=card><div class=row><b>${esc(g.title)}</b><small>权重 ${g.weight}</small><span class=sp></span><button data-del=${g.id}>删除</button></div>`;
+  for(const[w,x]of Object.entries(g.weeks)){const [a,b]=[(w-1)*7+1,Math.min(w*7,dim(k))],ns=S.notes.filter(n=>n.goal===g.id&&n.day&&n.day.slice(0,7)===k&&Math.ceil(+n.day.slice(8)/7)==w);
+   h+=`<div class=wrow><span class=mut>第${w}周 ${a}-${b}日</span><span>${esc(x.target)}<br><small>验收：${esc(x.criteria)}</small></span><input type=number min=0 max=200 placeholder="%" value="${x.score??''}" data-sc="${g.id}|${w}" ${sd?'disabled':''}><small>便签 ${ns.filter(n=>n.done).length}/${ns.length} · 预计${ns.reduce((s,n)=>s+n.dur,0)}/实际${Math.round(ns.reduce((s,n)=>s+(n.sec||0),0)/60)}分</small></div>`}
+  h+='</section>'}
+ h+=`<details class=card><summary>＋ 新目标（每个目标要拆成带验收标准的周目标）</summary><div style="display:grid;gap:6px;margin-top:8px"><input id=gt placeholder="目标，如：写完小说前三章"><label>权重 <input id=gw type=number value=1 min=.5 step=.5 style="width:70px"></label>
+ <textarea id=gs rows=4 placeholder="每行一条：周序号|本周目标|验收标准&#10;周序号可写 *（每周都有）、1,3 或 1-4&#10;*|背单词|每天≥30个，至少6天"></textarea><button id=gadd>添加目标</button></div></details>`;
+ const tw=m.pool.reduce((s,p)=>s+p.weight,0),srt=[...m.pool].sort((a,b)=>a.cost-b.cost),bad=srt.some((p,i)=>i&&p.cost>srt[i-1].cost&&p.weight>srt[i-1].weight);
+ h+=`<section class=card><b>🎁 奖池</b> <small>每行：名称,成本,权重（成本越高权重应越低）。奖励自己兑现，数字都是虚拟的</small><textarea id=pl rows=5>${m.pool.map(p=>`${esc(p.name)},${p.cost},${p.weight}`).join('\n')}</textarea>
+ ${m.pool.length?`<small>${srt.map(p=>`${esc(p.name)} ${(p.weight/tw*100).toFixed(1)}%`).join(' · ')}</small>`:''}${bad?'<br><small style="color:#f03e3e">⚠ 有更贵的奖品中奖率反而更高</small>':''}
+ <div class=row style="margin-top:8px">${sd&&left>0?`<button id=draw class=pri>🎰 抽奖（剩 ${left} 张）</button>`:`<small>${sd?'没有剩余抽奖券':'结算后才能抽奖；超过 100% 才有券：150%→1张，200%→2张…'}</small>`}${bal<0?`<b style="color:#f03e3e">余额缺口 ${-bal}，请补充预算</b>`:''}</div>
+ ${m.draws.map((d,i)=>`<div><label><input type=checkbox data-ful=${i} ${d.done?'checked':''}> ${esc(d.name)} <small>成本 ${d.cost} · ${d.done?'已兑现':'待兑现'}</small></label></div>`).join('')}</section>`;
+ $('#goal-view').innerHTML=h}
+const gv=$('#goal-view');
+gv.onclick=e=>{const t=e.target,k=mkey(),m=M(k);
+ if(t.id==='gadd'){const title=$('#gt').value.trim(),weeks={};
+  for(const l of $('#gs').value.split('\n').filter(x=>x.trim())){const p=l.split(/[|｜]/).map(s=>s.trim()),ws=wset(p[0],Math.ceil(dim(k)/7));
+   if(!ws.length||!p[1]||(p[2]||'').length<3)return alert('格式：周序号|本周目标|验收标准（标准要具体、可检验）\n出错行：'+l);ws.forEach(w=>weeks[w]={target:p[1],criteria:p[2],score:null})}
+  if(!title||!Object.keys(weeks).length)return alert('需要标题和至少一个周目标');
+  S.goals.push({id:uid(),month:k,title,weight:+$('#gw').value||1,weeks})}
+ else if(t.dataset.del){if(!confirm('删除这个目标？'))return;S.goals=S.goals.filter(g=>g.id!==t.dataset.del);S.notes.forEach(n=>{if(n.goal===t.dataset.del)n.goal=null})}
+ else if(t.id==='settle'){const{c,u}=comp(k);if(!S.goals.some(g=>g.month===k))return alert('还没有目标');if(u&&!confirm(`还有 ${u} 个周目标没打分，将按 0 计，继续结算？`))return;m.settled={at:Date.now(),c,tickets:tix(c)}}
+ else if(t.id==='draw'){if(!m.pool.length)return alert('先填奖池');const tw=m.pool.reduce((s,p)=>s+p.weight,0);let r=crypto.getRandomValues(new Uint32Array(1))[0]/2**32*tw;
+  const p=m.pool.find(x=>(r-=x.weight)<0)||m.pool.at(-1);m.draws.push({name:p.name,cost:p.cost,at:Date.now(),done:false});alert('🎉 抽中：'+p.name)}
+ else return;save();renderGoals()};
+gv.onchange=e=>{const t=e.target,k=mkey(),m=M(k);
+ if(t.id==='mk')S.mk=t.value||null;else if(t.id==='bud')m.budget=+t.value||0;
+ else if(t.dataset.sc){const[id,w]=t.dataset.sc.split('|');S.goals.find(g=>g.id===id).weeks[w].score=t.value===''?null:Math.min(200,Math.max(0,+t.value))}
+ else if(t.dataset.ful!=null)m.draws[+t.dataset.ful].done=t.checked;
+ else if(t.id==='pl')m.pool=t.value.split('\n').map(l=>l.split(/[,，]/).map(s=>s.trim())).filter(a=>a[0]&&a[1]&&!isNaN(a[1])).map(a=>({name:a[0],cost:+a[1],weight:+a[2]||1}));
+ else return;save();renderGoals()};
+
+/* ---------- 页签 / 导入导出 ---------- */
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));
+ $('#cal-view').hidden=b.dataset.t!=='cal';gv.hidden=b.dataset.t!=='goal';b.dataset.t==='goal'?renderGoals():render()});
+$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download=`panpan-${fmt(new Date())}.json`;a.click()};
+$('#imp').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.notes))throw 0;S=Object.assign(DEF(),d);save();render();pui()}catch{alert('不是有效的盼盼数据文件')}};
+$('#pmode').value=S.pmode;render();pui();
+</script></body></html>
